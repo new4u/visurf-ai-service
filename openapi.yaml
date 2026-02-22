@@ -1,0 +1,230 @@
+openapi: 3.0.0
+info:
+  title: Visurf AI Service API
+  description: Embedding and Skill Generation services for Visurf Agent
+  version: 1.0.0
+  contact:
+    name: Visurf Team
+
+servers:
+  - url: http://localhost:3001
+    description: Development server
+
+paths:
+  /embed:
+    post:
+      summary: 生成文本的 embedding 向量
+      description: 将输入文本转换为 768 维向量表示
+      operationId: embedText
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                  description: 输入文本
+                  example: "Learn React components and hooks"
+                model:
+                  type: string
+                  description: 使用的模型名称
+                  default: "text-embedding-3-small"
+                  example: "text-embedding-3-small"
+      responses:
+        '200':
+          description: 成功返回 embedding 向量
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  embedding:
+                    type: array
+                    items:
+                      type: number
+                    description: 768 维向量
+                    example: [0.123, -0.456, 0.789]
+                  dimension:
+                    type: integer
+                    description: 向量维度
+                    example: 768
+        '400':
+          description: 请求参数错误
+        '500':
+          description: 服务器内部错误
+
+  /similarity:
+    post:
+      summary: 计算两个向量的余弦相似度
+      description: 返回 -1 到 1 之间的相似度值
+      operationId: computeSimilarity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - vector_a
+                - vector_b
+              properties:
+                vector_a:
+                  type: array
+                  items:
+                    type: number
+                  description: 第一个向量
+                vector_b:
+                  type: array
+                  items:
+                    type: number
+                  description: 第二个向量
+      responses:
+        '200':
+          description: 成功返回相似度
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  similarity:
+                    type: number
+                    minimum: -1
+                    maximum: 1
+                    description: 余弦相似度
+                    example: 0.87
+
+  /batch-embed:
+    post:
+      summary: 批量生成 embedding
+      description: 一次处理多条文本，最多 100 条
+      operationId: batchEmbed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - texts
+              properties:
+                texts:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 100
+                  description: 文本列表
+                  example: ["Learn React", "Learn TypeScript"]
+      responses:
+        '200':
+          description: 成功返回 embedding 列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  embeddings:
+                    type: array
+                    items:
+                      type: array
+                      items:
+                        type: number
+                    description: embedding 向量列表
+
+  /generate-skill:
+    post:
+      summary: 根据路径生成 SKILL.md
+      description: 将导航路径转换为标准 SKILL.md 文档
+      operationId: generateSkill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - path
+                - nodes
+              properties:
+                path:
+                  type: array
+                  items:
+                    type: string
+                  description: 节点 ID 序列
+                  example: ["start", "skill-a", "goal"]
+                nodes:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      label:
+                        type: string
+                      description:
+                        type: string
+                  description: 节点详细信息
+                edges:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      from:
+                        type: string
+                      to:
+                        type: string
+                      cost:
+                        type: number
+                  description: 边信息（可选）
+                metadata:
+                  type: object
+                  properties:
+                    totalCost:
+                      type: number
+                    successRate:
+                      type: number
+                    lastVerified:
+                      type: string
+                      format: date-time
+      responses:
+        '200':
+          description: 成功生成 SKILL.md
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  skillMd:
+                    type: string
+                    description: SKILL.md 完整内容
+                  callHash:
+                    type: string
+                    description: keccak256 哈希
+                    example: "0x7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069"
+                  scripts:
+                    type: array
+                    items:
+                      type: string
+                    description: 关联脚本（可选）
+
+  /health:
+    get:
+      summary: 健康检查
+      operationId: healthCheck
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  timestamp:
+                    type: string
+                    format: date-time
